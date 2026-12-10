@@ -214,9 +214,11 @@ gsettings set org.gnome.desktop.interface enable-hot-corners false
 # -----------------------------------------------------------------------------
 # 5. Dock estilo macOS (Dash to Dock)
 # -----------------------------------------------------------------------------
+# dock-fixed precisa ser false: quando é true, o dock fica sempre visível e
+# autohide/intellihide são ignorados.
 log "Configurando o dock"
 gsettings set org.gnome.shell.extensions.dash-to-dock dock-position 'BOTTOM'
-gsettings set org.gnome.shell.extensions.dash-to-dock dock-fixed true
+gsettings set org.gnome.shell.extensions.dash-to-dock dock-fixed false
 gsettings set org.gnome.shell.extensions.dash-to-dock autohide true
 gsettings set org.gnome.shell.extensions.dash-to-dock intellihide true
 gsettings set org.gnome.shell.extensions.dash-to-dock extend-height false
