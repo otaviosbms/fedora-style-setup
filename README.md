@@ -11,7 +11,7 @@ fontes ou configurações do terminal.
 - Configura o **Dash to Dock** para se parecer com o Dock do macOS: embaixo,
   centralizado e flutuante, sempre visível, ícones de até 48 px, botão de apps à
   esquerda, lixeira na outra ponta (sem os discos, que ficam na área de
-  trabalho), um único ponto nos apps abertos e fundo translúcido. A rolagem
+  trabalho), um único ponto nos apps abertos. A rolagem
   sobre o dock não troca de área de trabalho, e a sessão abre direto na área de
   trabalho, sem a visão de Activities. Clicar no ícone de um app aberto
   minimiza/restaura a janela (como no Ubuntu). Não há a ampliação dos ícones
@@ -21,10 +21,8 @@ fontes ou configurações do terminal.
   (como no Ubuntu; o Fedora por padrão só mostra o botão de fechar)
 - Desativa o **hot corner** (mover o cursor pro canto superior esquerdo não
   abre mais a lista de apps/Activities)
-- Ativa um leve efeito de **blur no painel** com o **Blur My Shell**. O dock
-  fica só com a transparência nativa do Dash to Dock (sem blur) — os dois
-  módulos brigam pelo mesmo fundo quando ativados juntos, causando cantos
-  desencontrados e um visual quadrado
+- Ativa um leve efeito de **blur no painel e no dock** com o **Blur My Shell**. A
+  transparência própria do Dash to Dock não é configurada
 
 ## Compatibilidade
 
@@ -100,6 +98,9 @@ diretamente no arquivo antes de rodar:
 
 ## Solução de problemas
 
+- **Dock com cantos retos ou desencontrados**: o Blur My Shell e o Dash to
+  Dock podem disputar o fundo do mesmo dock. Desligue o blur só no dock com
+  `gsettings set org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur false`.
 - **Erro "No such schema" no gsettings**: normalmente indica que a
   extensão correspondente não foi instalada via `dnf` (por exemplo, se
   você instalou manualmente por fora do script). Reinstale via

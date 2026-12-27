@@ -12,8 +12,7 @@
 #   - Ícones na área de trabalho (Desktop Icons NG - DING)
 #   - Botões de minimizar/maximizar na barra de título (como no Ubuntu)
 #   - Desativação do hot corner (canto superior esquerdo abrindo Activities)
-#   - Blur no painel (Blur My Shell); o dock usa só a transparência nativa
-#     do Dash to Dock, sem blur (ver comentário na seção 5 do porquê)
+#   - Blur no painel e no dock (Blur My Shell)
 #
 # Uso:
 #   chmod +x gnome-style-setup.sh
@@ -191,26 +190,23 @@ gsettings set org.gnome.shell.extensions.dash-to-dock dock-fixed true
 gsettings set org.gnome.shell.extensions.dash-to-dock show-apps-at-top true
 gsettings set org.gnome.shell.extensions.dash-to-dock show-trash true
 gsettings set org.gnome.shell.extensions.dash-to-dock show-mounts false
-# Aparência: um único ponto por app aberto e fundo translúcido
+# Aparência: um único ponto por app aberto. O fundo do dock fica por conta do
+# Blur My Shell (seção 5).
 gsettings set org.gnome.shell.extensions.dash-to-dock running-indicator-style 'DOT'
-gsettings set org.gnome.shell.extensions.dash-to-dock transparency-mode 'FIXED'
-gsettings set org.gnome.shell.extensions.dash-to-dock background-opacity 0.5
 # Comportamento
 gsettings set org.gnome.shell.extensions.dash-to-dock click-action 'minimize'
 gsettings set org.gnome.shell.extensions.dash-to-dock scroll-switch-workspace false
 gsettings set org.gnome.shell.extensions.dash-to-dock disable-overview-on-startup true
 
 # -----------------------------------------------------------------------------
-# 5. Blur no painel (Blur My Shell)
+# 5. Blur no painel e no dock (Blur My Shell)
 # -----------------------------------------------------------------------------
-# O blur no dock foi desativado de propósito: o módulo dash-to-dock do
-# Blur My Shell disputa o mesmo fundo com o Dash to Dock (que já desenha seu
-# próprio fundo via transparency-mode/background-opacity), causando cantos
-# desencontrados e um visual quadrado/sem transparência agradável. Preferimos
-# a transparência nativa do Dash to Dock (item 4) para o dock.
-log "Ativando efeito de blur (apenas no painel)"
+# O fundo do dock vem só do Blur My Shell: o script não configura a
+# transparência do Dash to Dock. Ainda não testado nesta versão; se aparecerem
+# cantos desencontrados, mude a linha do dash-to-dock abaixo para false.
+log "Ativando efeito de blur (painel e dock)"
 gsettings set org.gnome.shell.extensions.blur-my-shell.panel blur true
-gsettings set org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur false
+gsettings set org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur true
 
 # -----------------------------------------------------------------------------
 # 6. Wallpaper (opcional) — descomente e ajuste o caminho se quiser definir já
