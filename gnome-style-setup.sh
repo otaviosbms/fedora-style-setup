@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 ###############################################################################
-# gnome-style-setup.sh (v3 - soft)
+# gnome-style-setup.sh (v4 - soft)
 #
 # Aplica só as mudanças mais importantes de um visual estilo macOS no GNOME
-# do Fedora, sem mexer em tema GTK, ícones de app ou cursor:
+# do Fedora, sem mexer em tema GTK, ícones de app,
+# cursor, fontes ou configurações do terminal:
 #   - Atualização do sistema (dnf upgrade)
-#   - Dock inferior com auto-hide (Dash to Dock), com clique no ícone do app
-#     minimizando/restaurando a janela (como no Ubuntu)
+#   - Dock estilo macOS (Dash to Dock): inferior, flutuante, sempre visível e com
+#     um ponto nos apps abertos; o clique no ícone do app minimiza/restaura a
+#     janela (como no Ubuntu)
 #   - Ícones na área de trabalho (Desktop Icons NG - DING)
-#   - Fonte "Inter" (alternativa livre à San Francisco)
 #   - Botões de minimizar/maximizar na barra de título (como no Ubuntu)
 #   - Desativação do hot corner (canto superior esquerdo abrindo Activities)
 #   - Blur no painel (Blur My Shell); o dock usa só a transparência nativa
-#     do Dash to Dock, sem blur (ver comentário na seção 6 do porquê)
-#   - Terminal (Ptyxis) com leve transparência nativa
+#     do Dash to Dock, sem blur (ver comentário na seção 5 do porquê)
 #
 # Uso:
 #   chmod +x gnome-style-setup.sh
@@ -25,14 +25,14 @@
 # hoje roda em Wayland). O GNOME só carrega as extensões novas numa
 # sessão de shell nova.
 #
-# COMPATIBILIDADE (checada em ago/2026):
-#   - Fedora 44 (GNOME Shell 50.x): Dash to Dock e Blur My Shell têm build
-#     publicado com suporte a GNOME 50 nos repositórios oficiais do Fedora
-#     — confirmado em uso real.
+# COMPATIBILIDADE (checada em dez/2026, pelos pacotes e metadados publicados;
+# esta versão do script ainda não foi testada num Fedora 45 real):
+#   - Fedora 45 (GNOME Shell 51.x): Dash to Dock (110) e Blur My Shell (78)
+#     estão nos repositórios oficiais do Fedora.
 #   - Desktop Icons NG (DING) não tem pacote no repositório do Fedora, então
 #     este script compila e instala a extensão a partir do código-fonte
-#     oficial (branch master, com suporte a GNOME 50 desde jan/2026).
-#   - Em GNOME 50, o gerenciamento de extensões saiu do GNOME Tweaks: ao
+#     oficial (branch master, que declara suporte a GNOME 50 e 51).
+#   - Desde o GNOME 50, o gerenciamento de extensões saiu do GNOME Tweaks: ao
 #     abrir o Tweaks pela primeira vez você verá um aviso "Extensions Has
 #     Moved". Isso é esperado, não é erro do script. Este script já
 #     habilita as extensões via linha de comando (gnome-extensions), sem
@@ -69,10 +69,7 @@ uninstall() {
   log "Removendo a extensão de ícones da área de trabalho (DING)"
   rm -rf "$HOME/.local/share/gnome-shell/extensions/ding@rastersoft.com"
 
-  log "Restaurando fonte e botões de janela ao padrão do GNOME"
-  gsettings reset org.gnome.desktop.interface font-name
-  gsettings reset org.gnome.desktop.interface document-font-name
-  gsettings reset org.gnome.desktop.wm.preferences titlebar-font
+  log "Restaurando os botões de janela ao padrão do GNOME"
   gsettings reset org.gnome.desktop.wm.preferences button-layout
 
   log "Restaurando o hot corner"
@@ -82,14 +79,6 @@ uninstall() {
   gsettings reset-recursively org.gnome.shell.extensions.dash-to-dock || true
   gsettings reset org.gnome.shell.extensions.blur-my-shell.panel blur || true
   gsettings reset org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur || true
-
-  log "Restaurando a transparência do terminal (Ptyxis)"
-  if command -v ptyxis >/dev/null 2>&1; then
-    PTYXIS_PROFILE_UUID="$(gsettings get org.gnome.Ptyxis default-profile-uuid | tr -d "'")"
-    if [ -n "$PTYXIS_PROFILE_UUID" ]; then
-      gsettings reset "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/${PTYXIS_PROFILE_UUID}/" opacity || true
-    fi
-  fi
 
   log "Concluído! Faça LOGOUT/LOGIN para tudo voltar ao padrão."
 }
@@ -128,7 +117,7 @@ sudo dnf install -y \
   dconf-editor \
   gnome-shell-extension-dash-to-dock \
   gnome-shell-extension-blur-my-shell \
-  git curl unzip \
+  git \
   meson ninja-build gettext
 
 log "Habilitando extensões"
@@ -171,92 +160,60 @@ gsettings set org.gnome.shell.extensions.ding show-home true
 gsettings set org.gnome.shell.extensions.ding show-volumes true
 
 # -----------------------------------------------------------------------------
-# 3. Fonte estilo macOS (Inter é a alternativa livre mais próxima da San Francisco)
-# -----------------------------------------------------------------------------
-log "Instalando a fonte Inter"
-mkdir -p "$HOME/.local/share/fonts"
-# Descobre a URL do release mais recente via API do GitHub em vez de fixar
-# um número de versão no nome do arquivo (ex: "Inter-4.1.zip"), que muda a
-# cada lançamento e quebraria o link direto no futuro.
-INTER_URL=$(curl -sL https://api.github.com/repos/rsms/inter/releases/latest \
-  | grep -oP '"browser_download_url":\s*"\K[^"]*/Inter-[0-9][^"]*\.zip' \
-  | head -n1) || true
-if [ -z "$INTER_URL" ]; then
-  echo "Não foi possível encontrar o .zip da fonte Inter no último release do GitHub." >&2
-  exit 1
-fi
-curl -sL -o /tmp/inter.zip "$INTER_URL"
-unzip -qo /tmp/inter.zip -d /tmp/inter
-find /tmp/inter -iname "*.otf" -path "*extras/otf*" -exec cp {} "$HOME/.local/share/fonts/" \;
-if ! ls "$HOME/.local/share/fonts"/Inter-*.otf >/dev/null 2>&1; then
-  echo "Falha ao instalar a fonte Inter: nenhum .otf encontrado em $INTER_URL." >&2
-  exit 1
-fi
-fc-cache -f "$HOME/.local/share/fonts" >/dev/null
-
-log "Aplicando a fonte"
-gsettings set org.gnome.desktop.interface font-name "Inter 11"
-gsettings set org.gnome.desktop.interface document-font-name "Inter 11"
-gsettings set org.gnome.desktop.wm.preferences titlebar-font "Inter Bold 11"
-
-# -----------------------------------------------------------------------------
-# 4. Botões de minimizar/maximizar na janela, estilo Ubuntu
+# 3. Botões de minimizar/maximizar na janela, estilo Ubuntu
 # -----------------------------------------------------------------------------
 log "Adicionando botões de minimizar/maximizar na barra de título"
 gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'
 
 # -----------------------------------------------------------------------------
-# 4.1. Desativar o "hot corner" (canto superior esquerdo abre a Activities)
+# 3.1. Desativar o "hot corner" (canto superior esquerdo abre a Activities)
 # -----------------------------------------------------------------------------
 log "Desativando o hot corner do canto superior esquerdo"
 gsettings set org.gnome.desktop.interface enable-hot-corners false
 
 # -----------------------------------------------------------------------------
-# 5. Dock estilo macOS (Dash to Dock)
+# 4. Dock estilo macOS (Dash to Dock)
 # -----------------------------------------------------------------------------
-# dock-fixed precisa ser false: quando é true, o dock fica sempre visível e
-# autohide/intellihide são ignorados.
+# O mais próximo possível do Dock do macOS com o que o Dash to Dock oferece.
+# Não há ampliação dos ícones ao passar o mouse: a extensão não tem essa opção.
 log "Configurando o dock"
+# Posição e tamanho: embaixo, centralizado e flutuante, só da largura dos ícones
 gsettings set org.gnome.shell.extensions.dash-to-dock dock-position 'BOTTOM'
-gsettings set org.gnome.shell.extensions.dash-to-dock dock-fixed false
-gsettings set org.gnome.shell.extensions.dash-to-dock autohide true
-gsettings set org.gnome.shell.extensions.dash-to-dock intellihide true
 gsettings set org.gnome.shell.extensions.dash-to-dock extend-height false
-gsettings set org.gnome.shell.extensions.dash-to-dock dash-max-icon-size 40
+gsettings set org.gnome.shell.extensions.dash-to-dock height-fraction 0.9
+gsettings set org.gnome.shell.extensions.dash-to-dock dash-max-icon-size 48
 gsettings set org.gnome.shell.extensions.dash-to-dock icon-size-fixed false
-gsettings set org.gnome.shell.extensions.dash-to-dock show-apps-at-top false
+# Sempre visível, como o padrão do macOS. Com dock-fixed true, as opções de
+# autohide/intellihide são ignoradas.
+gsettings set org.gnome.shell.extensions.dash-to-dock dock-fixed true
+# Itens: botão de apps à esquerda (como o Launchpad) e lixeira na outra ponta.
+# Os discos já aparecem na área de trabalho (DING), então saem do dock.
+gsettings set org.gnome.shell.extensions.dash-to-dock show-apps-at-top true
 gsettings set org.gnome.shell.extensions.dash-to-dock show-trash true
-gsettings set org.gnome.shell.extensions.dash-to-dock show-mounts true
-gsettings set org.gnome.shell.extensions.dash-to-dock click-action 'minimize'
-gsettings set org.gnome.shell.extensions.dash-to-dock running-indicator-style 'DOTS'
+gsettings set org.gnome.shell.extensions.dash-to-dock show-mounts false
+# Aparência: um único ponto por app aberto e fundo translúcido
+gsettings set org.gnome.shell.extensions.dash-to-dock running-indicator-style 'DOT'
 gsettings set org.gnome.shell.extensions.dash-to-dock transparency-mode 'FIXED'
-gsettings set org.gnome.shell.extensions.dash-to-dock background-opacity 0.6
+gsettings set org.gnome.shell.extensions.dash-to-dock background-opacity 0.5
+# Comportamento
+gsettings set org.gnome.shell.extensions.dash-to-dock click-action 'minimize'
+gsettings set org.gnome.shell.extensions.dash-to-dock scroll-switch-workspace false
+gsettings set org.gnome.shell.extensions.dash-to-dock disable-overview-on-startup true
 
 # -----------------------------------------------------------------------------
-# 6. Blur no painel (Blur My Shell)
+# 5. Blur no painel (Blur My Shell)
 # -----------------------------------------------------------------------------
 # O blur no dock foi desativado de propósito: o módulo dash-to-dock do
 # Blur My Shell disputa o mesmo fundo com o Dash to Dock (que já desenha seu
 # próprio fundo via transparency-mode/background-opacity), causando cantos
 # desencontrados e um visual quadrado/sem transparência agradável. Preferimos
-# a transparência nativa do Dash to Dock (item 5) para o dock.
+# a transparência nativa do Dash to Dock (item 4) para o dock.
 log "Ativando efeito de blur (apenas no painel)"
 gsettings set org.gnome.shell.extensions.blur-my-shell.panel blur true
 gsettings set org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur false
 
 # -----------------------------------------------------------------------------
-# 6.1. Transparência do terminal (Ptyxis)
-# -----------------------------------------------------------------------------
-log "Deixando o terminal (Ptyxis) levemente transparente"
-if command -v ptyxis >/dev/null 2>&1; then
-  PTYXIS_PROFILE_UUID="$(gsettings get org.gnome.Ptyxis default-profile-uuid | tr -d "'")"
-  if [ -n "$PTYXIS_PROFILE_UUID" ]; then
-    gsettings set "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/${PTYXIS_PROFILE_UUID}/" opacity 0.85 || true
-  fi
-fi
-
-# -----------------------------------------------------------------------------
-# 7. Wallpaper (opcional) — descomente e ajuste o caminho se quiser definir já
+# 6. Wallpaper (opcional) — descomente e ajuste o caminho se quiser definir já
 # -----------------------------------------------------------------------------
 # gsettings set org.gnome.desktop.background picture-uri "file:///caminho/para/wallpaper.jpg"
 # gsettings set org.gnome.desktop.background picture-uri-dark "file:///caminho/para/wallpaper.jpg"

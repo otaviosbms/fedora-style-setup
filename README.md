@@ -1,16 +1,22 @@
 # gnome-style-setup.sh
 
 Script bash para aplicar um visual **soft** estilo macOS no GNOME do Fedora,
-com só as mudanças mais importantes: dock, ícones na área de trabalho, fonte
-e um leve blur. Sem trocar tema GTK, ícones de app ou cursor.
+com só as mudanças mais importantes: dock, ícones na área de trabalho,
+botões de janela e um leve blur. Sem trocar tema GTK, ícones de app, cursor,
+fontes ou configurações do terminal.
 
 ## O que o script faz
 
 - Atualiza o sistema (`dnf upgrade --refresh`)
-- Configura o **Dash to Dock** como um dock inferior com auto-hide; clicar no
-  ícone de um app aberto minimiza/restaura a janela (como no Ubuntu)
+- Configura o **Dash to Dock** para se parecer com o Dock do macOS: embaixo,
+  centralizado e flutuante, sempre visível, ícones de até 48 px, botão de apps à
+  esquerda, lixeira na outra ponta (sem os discos, que ficam na área de
+  trabalho), um único ponto nos apps abertos e fundo translúcido. A rolagem
+  sobre o dock não troca de área de trabalho, e a sessão abre direto na área de
+  trabalho, sem a visão de Activities. Clicar no ícone de um app aberto
+  minimiza/restaura a janela (como no Ubuntu). Não há a ampliação dos ícones
+  ao passar o mouse, que o Dash to Dock não oferece
 - Instala e habilita **ícones na área de trabalho** (Desktop Icons NG - DING)
-- Instala e aplica a fonte **Inter** (alternativa livre à San Francisco da Apple)
 - Adiciona os botões de **minimizar/maximizar** na barra de título das janelas
   (como no Ubuntu; o Fedora por padrão só mostra o botão de fechar)
 - Desativa o **hot corner** (mover o cursor pro canto superior esquerdo não
@@ -19,15 +25,19 @@ e um leve blur. Sem trocar tema GTK, ícones de app ou cursor.
   fica só com a transparência nativa do Dash to Dock (sem blur) — os dois
   módulos brigam pelo mesmo fundo quando ativados juntos, causando cantos
   desencontrados e um visual quadrado
-- Deixa o terminal **Ptyxis** (padrão do Fedora/GNOME) com uma leve
-  transparência nativa (opacidade 85%)
 
 ## Compatibilidade
 
-Testado e compatível com:
+Voltado para:
 
-- **Fedora Linux 44**
-- **GNOME Shell 50.x**
+- **Fedora Linux 45**
+- **GNOME Shell 51.x**
+
+A compatibilidade foi conferida em dez/2026 pelos pacotes e metadados
+publicados; esta versão do script ainda **não foi testada** num Fedora 45
+real. Há um relato de que o Dash to Dock 110 faz o dock aparecer e sumir no
+GNOME 51 ([issue #2751](https://github.com/micheleg/dash-to-dock/issues/2751),
+fechada sem versão de correção indicada).
 
 As extensões Dash to Dock e Blur My Shell são instaladas via `dnf`, usando
 os pacotes oficiais do repositório do Fedora — isso evita o erro comum de
@@ -36,7 +46,7 @@ do gerenciador de pacotes.
 
 A extensão de ícones na área de trabalho (DING) não tem pacote no Fedora,
 então o script a compila a partir do código-fonte oficial (branch master,
-com suporte a GNOME 50 desde jan/2026).
+que declara suporte a GNOME 50 e 51).
 
 ## Requisitos
 
@@ -44,9 +54,8 @@ com suporte a GNOME 50 desde jan/2026).
   logada** — o script confere `$XDG_CURRENT_DESKTOP` e recusa rodar fora
   dela
 - Usuário com permissão de `sudo`
-- Conexão com a internet (o script consulta a API do GitHub para achar o
-  release mais recente da fonte Inter, baixa a extensão DING do GitLab e
-  baixa a fonte do GitHub)
+- Conexão com a internet (para o `dnf` e para baixar a extensão DING do
+  GitLab)
 
 ## Como usar
 
@@ -74,8 +83,7 @@ extensões novas em uma sessão de shell nova.
 | Extensões GNOME (via dnf) | `gnome-shell-extension-dash-to-dock`, `gnome-shell-extension-blur-my-shell` |
 | Extensão GNOME (compilada) | [Desktop Icons NG (DING)](https://gitlab.com/rastersoft/desktop-icons-ng) |
 | Ferramentas | `gnome-tweaks`, `gnome-extensions-app`, `dconf-editor` |
-| Build (para a DING) | `meson`, `ninja-build`, `gettext` |
-| Fonte | [Inter](https://github.com/rsms/inter) |
+| Build (para a DING) | `git`, `meson`, `ninja-build`, `gettext` |
 
 ## Personalização
 
@@ -112,8 +120,8 @@ diretamente no arquivo antes de rodar:
 ```
 
 Isso desabilita as extensões (Dash to Dock, Blur My Shell, DING), remove os
-arquivos da DING, e reseta fonte, botões de janela, hot corner, dock, blur e
-a transparência do terminal para o padrão do GNOME. Não remove os pacotes
+arquivos da DING, e reseta botões de janela, hot corner, dock e blur para o
+padrão do GNOME. Não remove os pacotes
 instalados via `dnf` (são só desabilitados/resetados, não desinstalados do
 sistema). Também não reverte a atualização do sistema (`dnf upgrade`).
 
@@ -128,10 +136,7 @@ gnome-extensions disable ding@rastersoft.com
 # Remover a extensão de ícones da área de trabalho
 rm -rf ~/.local/share/gnome-shell/extensions/ding@rastersoft.com
 
-# Voltar à fonte e aos botões de janela padrão do GNOME
-gsettings reset org.gnome.desktop.interface font-name
-gsettings reset org.gnome.desktop.interface document-font-name
-gsettings reset org.gnome.desktop.wm.preferences titlebar-font
+# Voltar aos botões de janela padrão do GNOME
 gsettings reset org.gnome.desktop.wm.preferences button-layout
 
 # Voltar o hot corner ao padrão
@@ -141,8 +146,19 @@ gsettings reset org.gnome.desktop.interface enable-hot-corners
 gsettings reset-recursively org.gnome.shell.extensions.dash-to-dock
 gsettings reset org.gnome.shell.extensions.blur-my-shell.panel blur
 gsettings reset org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur
+```
 
-# Voltar a transparência do terminal Ptyxis ao padrão (troque o UUID pelo
-# valor de `gsettings get org.gnome.Ptyxis default-profile-uuid`)
+### Se você rodou uma versão anterior (v3)
+
+A v3 também trocava a fonte para Inter e deixava o terminal Ptyxis
+transparente. O `--uninstall` atual não mexe nisso. Para reverter:
+
+```bash
+gsettings reset org.gnome.desktop.interface font-name
+gsettings reset org.gnome.desktop.interface document-font-name
+gsettings reset org.gnome.desktop.wm.preferences titlebar-font
+rm ~/.local/share/fonts/Inter*.otf && fc-cache -f
+
+# troque <uuid> pelo valor de `gsettings get org.gnome.Ptyxis default-profile-uuid`
 gsettings reset "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/<uuid>/" opacity
 ```
