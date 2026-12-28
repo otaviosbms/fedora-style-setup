@@ -2,8 +2,8 @@
 
 Script bash para aplicar um visual **soft** estilo macOS no GNOME do Fedora,
 com só as mudanças mais importantes: dock, ícones na área de trabalho,
-botões de janela e um leve blur. Sem trocar tema GTK, ícones de app, cursor,
-fontes ou configurações do terminal.
+botões de janela e um leve blur. Sem trocar tema GTK, cursor, fontes ou
+configurações do terminal.
 
 ## O que o script faz
 
@@ -17,12 +17,18 @@ fontes ou configurações do terminal.
   minimiza/restaura a janela (como no Ubuntu). Não há a ampliação dos ícones
   ao passar o mouse, que o Dash to Dock não oferece
 - Instala e habilita **ícones na área de trabalho** (Desktop Icons NG - DING)
+- Faz as **pastas seguirem a cor de destaque** do sistema: instala o Adwaita
+  Colors e um serviço do usuário (`gnome-accent-icons`) que troca o tema de
+  ícones quando a cor muda. Além das pastas, o tema recolore alguns ícones de
+  apps e de tipos de arquivo. Se você escolher um tema de ícones que não seja
+  Adwaita, o serviço não mexe nele
 - Adiciona os botões de **minimizar/maximizar** na barra de título das janelas
   (como no Ubuntu; o Fedora por padrão só mostra o botão de fechar)
 - Desativa o **hot corner** (mover o cursor pro canto superior esquerdo não
   abre mais a lista de apps/Activities)
 - Ativa um leve efeito de **blur no painel e no dock** com o **Blur My Shell**. A
-  transparência própria do Dash to Dock não é configurada
+  transparência própria do Dash to Dock não é configurada. No dock o blur é
+  dinâmico, ou seja, também desfoca as janelas que passam atrás dele
 
 ## Compatibilidade
 
@@ -52,8 +58,8 @@ que declara suporte a GNOME 50 e 51).
   logada** — o script confere `$XDG_CURRENT_DESKTOP` e recusa rodar fora
   dela
 - Usuário com permissão de `sudo`
-- Conexão com a internet (para o `dnf` e para baixar a extensão DING do
-  GitLab)
+- Conexão com a internet (para o `dnf`, para baixar a extensão DING do
+  GitLab e o Adwaita Colors do GitHub)
 
 ## Como usar
 
@@ -74,13 +80,18 @@ extensões novas em uma sessão de shell nova.
 > de rodar, o script fica em `~/.cache/gnome-style-setup/desktop-icons-ng/local_install.sh`
 > depois do `git clone`.
 
+> O Adwaita Colors é instalado do mesmo jeito: o script roda o `setup` do
+> projeto, baixado do GitHub, com as permissões do seu usuário. Para auditar,
+> veja `~/.cache/gnome-style-setup/Adwaita-colors/setup`.
+
 ## O que é instalado
 
 | Categoria | Pacote/Fonte |
 |---|---|
 | Extensões GNOME (via dnf) | `gnome-shell-extension-dash-to-dock`, `gnome-shell-extension-blur-my-shell` |
 | Extensão GNOME (compilada) | [Desktop Icons NG (DING)](https://gitlab.com/rastersoft/desktop-icons-ng) |
-| Ferramentas | `gnome-tweaks`, `gnome-extensions-app`, `dconf-editor` |
+| Tema de ícones (só para o usuário) | [Adwaita Colors](https://github.com/dpejoh/Adwaita-colors) |
+| Ferramentas | `gnome-extensions-app`, `gtk-update-icon-cache` |
 | Build (para a DING) | `git`, `meson`, `ninja-build`, `gettext` |
 
 ## Personalização
@@ -121,7 +132,8 @@ diretamente no arquivo antes de rodar:
 ```
 
 Isso desabilita as extensões (Dash to Dock, Blur My Shell, DING), remove os
-arquivos da DING, e reseta botões de janela, hot corner, dock e blur para o
+arquivos da DING, remove o serviço `gnome-accent-icons` e os temas do Adwaita
+Colors, e reseta tema de ícones, botões de janela, hot corner, dock e blur para o
 padrão do GNOME. Não remove os pacotes
 instalados via `dnf` (são só desabilitados/resetados, não desinstalados do
 sistema). Também não reverte a atualização do sistema (`dnf upgrade`).
@@ -137,6 +149,13 @@ gnome-extensions disable ding@rastersoft.com
 # Remover a extensão de ícones da área de trabalho
 rm -rf ~/.local/share/gnome-shell/extensions/ding@rastersoft.com
 
+# Remover os ícones na cor de destaque
+systemctl --user disable --now gnome-accent-icons.service
+rm -f ~/.config/systemd/user/gnome-accent-icons.service ~/.local/bin/gnome-accent-icons
+systemctl --user daemon-reload
+gsettings reset org.gnome.desktop.interface icon-theme
+rm -rf ~/.local/share/icons/Adwaita-{blue,teal,brown,green,orange,pink,purple,red,slate,yellow}
+
 # Voltar aos botões de janela padrão do GNOME
 gsettings reset org.gnome.desktop.wm.preferences button-layout
 
@@ -147,6 +166,7 @@ gsettings reset org.gnome.desktop.interface enable-hot-corners
 gsettings reset-recursively org.gnome.shell.extensions.dash-to-dock
 gsettings reset org.gnome.shell.extensions.blur-my-shell.panel blur
 gsettings reset org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur
+gsettings reset org.gnome.shell.extensions.blur-my-shell.dash-to-dock static-blur
 ```
 
 ### Se você rodou uma versão anterior (v3)

@@ -3,13 +3,15 @@
 # gnome-style-setup.sh (v4 - soft)
 #
 # Aplica só as mudanças mais importantes de um visual estilo macOS no GNOME
-# do Fedora, sem mexer em tema GTK, ícones de app,
-# cursor, fontes ou configurações do terminal:
+# do Fedora, sem mexer em tema GTK, cursor, fontes ou configurações do
+# terminal:
 #   - Atualização do sistema (dnf upgrade)
 #   - Dock estilo macOS (Dash to Dock): inferior, flutuante, sempre visível e com
 #     um ponto nos apps abertos; o clique no ícone do app minimiza/restaura a
 #     janela (como no Ubuntu)
 #   - Ícones na área de trabalho (Desktop Icons NG - DING)
+#   - Pastas na cor de destaque do sistema (Adwaita Colors + serviço do usuário
+#     que acompanha a troca de cor)
 #   - Botões de minimizar/maximizar na barra de título (como no Ubuntu)
 #   - Desativação do hot corner (canto superior esquerdo abrindo Activities)
 #   - Blur no painel e no dock (Blur My Shell)
@@ -31,11 +33,6 @@
 #   - Desktop Icons NG (DING) não tem pacote no repositório do Fedora, então
 #     este script compila e instala a extensão a partir do código-fonte
 #     oficial (branch master, que declara suporte a GNOME 50 e 51).
-#   - Desde o GNOME 50, o gerenciamento de extensões saiu do GNOME Tweaks: ao
-#     abrir o Tweaks pela primeira vez você verá um aviso "Extensions Has
-#     Moved". Isso é esperado, não é erro do script. Este script já
-#     habilita as extensões via linha de comando (gnome-extensions), sem
-#     depender da interface do Tweaks.
 ###############################################################################
 
 set -euo pipefail
@@ -68,6 +65,13 @@ uninstall() {
   log "Removendo a extensão de ícones da área de trabalho (DING)"
   rm -rf "$HOME/.local/share/gnome-shell/extensions/ding@rastersoft.com"
 
+  log "Removendo os ícones na cor de destaque"
+  systemctl --user disable --now gnome-accent-icons.service || true
+  rm -f "$HOME/.config/systemd/user/gnome-accent-icons.service" "$HOME/.local/bin/gnome-accent-icons"
+  systemctl --user daemon-reload || true
+  gsettings reset org.gnome.desktop.interface icon-theme
+  rm -rf "$HOME/.local/share/icons/Adwaita-"{blue,teal,brown,green,orange,pink,purple,red,slate,yellow}
+
   log "Restaurando os botões de janela ao padrão do GNOME"
   gsettings reset org.gnome.desktop.wm.preferences button-layout
 
@@ -78,6 +82,7 @@ uninstall() {
   gsettings reset-recursively org.gnome.shell.extensions.dash-to-dock || true
   gsettings reset org.gnome.shell.extensions.blur-my-shell.panel blur || true
   gsettings reset org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur || true
+  gsettings reset org.gnome.shell.extensions.blur-my-shell.dash-to-dock static-blur || true
 
   log "Concluído! Faça LOGOUT/LOGIN para tudo voltar ao padrão."
 }
@@ -111,13 +116,12 @@ sudo dnf upgrade --refresh -y
 # /usr/share/glib-2.0/schemas e o gsettings funciona de verdade.
 log "Instalando dependências e extensões (via pacotes oficiais do Fedora)"
 sudo dnf install -y \
-  gnome-tweaks \
   gnome-extensions-app \
-  dconf-editor \
   gnome-shell-extension-dash-to-dock \
   gnome-shell-extension-blur-my-shell \
   git \
-  meson ninja-build gettext
+  meson ninja-build gettext \
+  gtk-update-icon-cache
 
 log "Habilitando extensões"
 gnome-extensions enable dash-to-dock@micxgx.gmail.com || true
@@ -157,6 +161,69 @@ gsettings set org.gnome.shell.extensions.ding start-corner 'top-left'
 gsettings set org.gnome.shell.extensions.ding show-trash false
 gsettings set org.gnome.shell.extensions.ding show-home true
 gsettings set org.gnome.shell.extensions.ding show-volumes true
+
+# -----------------------------------------------------------------------------
+# 2.1. Pastas na cor de destaque do sistema
+# -----------------------------------------------------------------------------
+# A DING usa o tema de ícones do sistema, mas as pastas do Adwaita são sempre
+# azuis. O Adwaita Colors gera uma variante do tema por cor (Adwaita-orange,
+# Adwaita-green...) em ~/.local/share/icons, e o serviço abaixo troca de
+# variante quando a cor de destaque muda.
+#
+# ATENÇÃO: o "setup" é código de terceiros baixado em tempo de execução e roda
+# com as permissões do seu usuário (não root). Para auditar antes, o arquivo
+# fica em "$WORKDIR/Adwaita-colors/setup".
+log "Instalando os ícones na cor de destaque (Adwaita Colors)"
+cd "$WORKDIR"
+if [ ! -d Adwaita-colors ]; then
+  git clone --depth=1 https://github.com/dpejoh/Adwaita-colors.git
+else
+  (cd Adwaita-colors && git pull --ff-only)
+fi
+bash Adwaita-colors/setup -i
+cd "$HOME"
+
+mkdir -p "$HOME/.local/bin" "$HOME/.config/systemd/user"
+
+cat > "$HOME/.local/bin/gnome-accent-icons" <<'EOF'
+#!/usr/bin/env bash
+# Mantém o tema de ícones na mesma cor de destaque do GNOME. Se você escolher
+# um tema de ícones que não seja Adwaita, ele não é alterado.
+apply() {
+  case "$(gsettings get org.gnome.desktop.interface icon-theme)" in
+    "'Adwaita'" | "'Adwaita-"*) ;;
+    *) return ;;
+  esac
+  color="$(gsettings get org.gnome.desktop.interface accent-color | tr -d "'")"
+  if [ -d "$HOME/.local/share/icons/Adwaita-$color" ]; then
+    gsettings set org.gnome.desktop.interface icon-theme "Adwaita-$color"
+  fi
+}
+
+apply
+gsettings monitor org.gnome.desktop.interface accent-color | while read -r _; do
+  apply
+done
+EOF
+chmod +x "$HOME/.local/bin/gnome-accent-icons"
+
+cat > "$HOME/.config/systemd/user/gnome-accent-icons.service" <<'EOF'
+[Unit]
+Description=Ícones na cor de destaque do GNOME
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/gnome-accent-icons
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+
+systemctl --user daemon-reload
+systemctl --user enable gnome-accent-icons.service
+systemctl --user restart gnome-accent-icons.service
 
 # -----------------------------------------------------------------------------
 # 3. Botões de minimizar/maximizar na janela, estilo Ubuntu
@@ -207,6 +274,9 @@ gsettings set org.gnome.shell.extensions.dash-to-dock disable-overview-on-startu
 log "Ativando efeito de blur (painel e dock)"
 gsettings set org.gnome.shell.extensions.blur-my-shell.panel blur true
 gsettings set org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur true
+# Blur dinâmico: desfoca o que está atrás do dock, inclusive janelas. O padrão
+# da extensão (estático) desfoca só o papel de parede.
+gsettings set org.gnome.shell.extensions.blur-my-shell.dash-to-dock static-blur false
 
 # -----------------------------------------------------------------------------
 # 6. Wallpaper (opcional) — descomente e ajuste o caminho se quiser definir já
