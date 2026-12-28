@@ -8,6 +8,8 @@ configurações do terminal.
 ## O que o script faz
 
 - Atualiza o sistema (`dnf upgrade --refresh`)
+- Habilita as extensões escrevendo direto na lista do GNOME Shell, para já
+  valerem no próximo login, sem precisar rodar o script de novo
 - Configura o **Dash to Dock** para se parecer com o Dock do macOS: embaixo,
   centralizado e flutuante, sempre visível, ícones de até 48 px, botão de apps à
   esquerda, lixeira na outra ponta (sem os discos, que ficam na área de

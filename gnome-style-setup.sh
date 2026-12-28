@@ -52,15 +52,43 @@ if [[ "${XDG_CURRENT_DESKTOP:-}" != *GNOME* ]]; then
 fi
 
 # -----------------------------------------------------------------------------
+# Liga ou desliga uma extensão escrevendo direto nas listas do GNOME Shell.
+# "gnome-extensions enable" falha para extensão recém-instalada, que o Shell só
+# carrega no próximo login; a lista já fica valendo para esse login.
+# Uso: set_extension <uuid> on|off
+# -----------------------------------------------------------------------------
+set_extension() {
+  python3 - "$1" "$2" <<'PY'
+import ast, subprocess, sys
+
+uuid, state = sys.argv[1], sys.argv[2]
+
+def update(key, present):
+    out = subprocess.check_output(
+        ["gsettings", "get", "org.gnome.shell", key], text=True).strip()
+    items = ast.literal_eval(out.removeprefix("@as "))
+    if (uuid in items) == present:
+        return
+    items = items + [uuid] if present else [i for i in items if i != uuid]
+    subprocess.run(
+        ["gsettings", "set", "org.gnome.shell", key, str(items)], check=True)
+
+if state == "on":
+    update("disabled-extensions", False)
+update("enabled-extensions", state == "on")
+PY
+}
+
+# -----------------------------------------------------------------------------
 # Desinstalação: desfaz tudo que este script aplica (não remove os pacotes
 # dnf, só desabilita extensões e reseta os gsettings/arquivos que este
 # script criou).
 # -----------------------------------------------------------------------------
 uninstall() {
   log "Desabilitando extensões"
-  gnome-extensions disable dash-to-dock@micxgx.gmail.com || true
-  gnome-extensions disable blur-my-shell@aunetx || true
-  gnome-extensions disable ding@rastersoft.com || true
+  set_extension dash-to-dock@micxgx.gmail.com off
+  set_extension blur-my-shell@aunetx off
+  set_extension ding@rastersoft.com off
 
   log "Removendo a extensão de ícones da área de trabalho (DING)"
   rm -rf "$HOME/.local/share/gnome-shell/extensions/ding@rastersoft.com"
@@ -124,10 +152,8 @@ sudo dnf install -y \
   gtk-update-icon-cache
 
 log "Habilitando extensões"
-gnome-extensions enable dash-to-dock@micxgx.gmail.com || true
-gnome-extensions enable blur-my-shell@aunetx || true
-echo "Se algum 'enable' acima falhar, é normal em sessão recém-instalada:"
-echo "faça logout/login e rode de novo só a parte de 'enable' + gsettings."
+set_extension dash-to-dock@micxgx.gmail.com on
+set_extension blur-my-shell@aunetx on
 
 # -----------------------------------------------------------------------------
 # 2. Ícones na área de trabalho (Desktop Icons NG - DING)
@@ -152,7 +178,7 @@ fi
 (cd desktop-icons-ng && ./local_install.sh)
 
 cd "$HOME"
-gnome-extensions enable ding@rastersoft.com || true
+set_extension ding@rastersoft.com on
 
 log "Configurando os ícones da área de trabalho (DING)"
 gsettings set org.gnome.shell.extensions.ding icon-size 'small'
